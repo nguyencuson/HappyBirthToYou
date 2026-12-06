@@ -1348,7 +1348,7 @@
       teacherPortraitImg.src = appState.customPhoto;
       portraitCircle.classList.add("custom-photo");
     } else {
-      teacherPortraitImg.src = "./assets/teacher-portrait.jpg";
+      teacherPortraitImg.src = "./assets/teacher-portrait.jpg?v=2";
       portraitCircle.classList.remove("custom-photo");
     }
 
@@ -1417,7 +1417,7 @@
     appState.customPhoto = "";
     saveSettings(appState);
     applySettingsToDOM();
-    showToast("🎨 Đã khôi phục tranh minh họa màu nước cô giáo mầm non!");
+    showToast("📷 Đã khôi phục ảnh chân dung mặc định của cô giáo!");
   });
 
   customizerForm.addEventListener("submit", (e) => {
