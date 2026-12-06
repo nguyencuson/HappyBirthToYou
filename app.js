@@ -7,9 +7,11 @@
 
   const STORAGE_KEY = "khu_vuon_nang_hong_birthday_v1";
 
+  const LEGACY_BIRTHDAY_LABEL = "✨ Ngày Rực Rỡ Nhất Năm ✨";
+
   const DEFAULT_SETTINGS = {
     teacherName: "Cô Giáo Nhỏ Của Anh",
-    birthdayDate: "✨ Ngày Rực Rỡ Nhất Năm ✨",
+    birthdayDate: "✨ 21/12/2026 • Chào Đón Tuổi 19 ✨",
     senderSign: "Người luôn ở bên em ❤️",
     customPhoto: "",
     track: "waltz",
@@ -51,9 +53,14 @@
       const raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) return { ...DEFAULT_SETTINGS, customStars: [] };
       const parsed = JSON.parse(raw);
+      const resolvedBirthdayDate =
+        !parsed.birthdayDate || parsed.birthdayDate === LEGACY_BIRTHDAY_LABEL
+          ? DEFAULT_SETTINGS.birthdayDate
+          : parsed.birthdayDate;
       return {
         ...DEFAULT_SETTINGS,
         ...parsed,
+        birthdayDate: resolvedBirthdayDate,
         track: normalizeTrackId(parsed.track),
         customStars: Array.isArray(parsed.customStars) ? parsed.customStars : []
       };
@@ -916,10 +923,10 @@
   // 5. TYPEWRITER ROMANTIC SUBTITLE FOR KINDERGARTEN TEACHER
   // ==========================================================================
   const typewriterWishes = [
-    "Chúc cô giáo mầm non dịu dàng của anh một sinh nhật ngọt ngào và rực rỡ nhất 🌸",
+    "Chúc cô giáo mầm non sinh ngày 21/12/2007 đón sinh nhật tuổi 19 ngọt ngào và rực rỡ nhất 🌸",
     "Cảm ơn em vì mỗi ngày đều kiên nhẫn gieo những mầm xanh yêu thương 🌱",
-    "Chúc nụ cười nắng mai của em mãi rạng ngời bên lớp nhỏ và bên anh ☀️",
-    "Tuổi mới thật nhiều sức khỏe, giọng hát luôn trong trẻo và mọi ước mơ nở hoa 🎵",
+    "21/12/2026 — Chúc nàng Nhân Mã dịu dàng luôn tỏa nắng bên lớp nhỏ và bên anh ♐☀️",
+    "Tuổi 19 thật nhiều sức khỏe, giọng hát luôn trong trẻo và mọi ước mơ nở hoa 🎵",
     "Hôm nay hãy cứ bé nhỏ trong vòng tay anh để anh được yêu chiều em thật nhiều 💕"
   ];
   const typewriterEl = document.getElementById("typewriterText");
@@ -1128,6 +1135,237 @@
       e.target.value = "";
     }
   });
+
+  // ==========================================================================
+  // 7.5. MODERN AGE 19 COUNTDOWN & MILESTONE ENGINE (21/12/2007 -> 21/12/2026)
+  // ==========================================================================
+  const BIRTH_DATE = new Date("2007-12-21T00:00:00+07:00");
+  const PREV_BIRTHDAY_18 = new Date("2025-12-21T00:00:00+07:00");
+  const TARGET_BIRTHDAY_19 = new Date("2026-12-21T00:00:00+07:00");
+  const TARGET_BIRTHDAY_19_END = new Date("2026-12-21T23:59:59+07:00");
+  const NEXT_BIRTHDAY_20 = new Date("2027-12-21T00:00:00+07:00");
+
+  const birthdayShowcaseCard = document.getElementById("birthdayShowcaseCard");
+  const countdownKicker = document.getElementById("countdownKicker");
+  const countdownGrid = document.getElementById("countdownGrid");
+  const birthdayLiveBanner = document.getElementById("birthdayLiveBanner");
+  const countdownCaption = document.getElementById("countdownCaption");
+  const cdDays = document.getElementById("cdDays");
+  const cdHours = document.getElementById("cdHours");
+  const cdMinutes = document.getElementById("cdMinutes");
+  const cdSeconds = document.getElementById("cdSeconds");
+  const journeyPercentText = document.getElementById("journeyPercentText");
+  const journeyProgressBar = document.getElementById("journeyProgressBar");
+  const journeyFill = document.getElementById("journeyFill");
+  const livedDaysVal = document.getElementById("livedDaysVal");
+  const livedHoursVal = document.getElementById("livedHoursVal");
+  const previewMidnightBtn = document.getElementById("previewMidnightBtn");
+  const previewMidnightLabel = document.getElementById("previewMidnightLabel");
+  const saveCalendarBtn = document.getElementById("saveCalendarBtn");
+  const age19BlessingStrip = document.getElementById("age19BlessingStrip");
+  const age19BlessingText = document.getElementById("age19BlessingText");
+  const nextAge19BlessingBtn = document.getElementById("nextAge19BlessingBtn");
+
+  const AGE_19_BLESSINGS = [
+    "Tuổi 19 của cô giáo Nhân Mã 21/12 — vừa đủ dịu dàng để gieo mầm yêu thương, vừa đủ rực rỡ để chạm tới mọi giấc mơ đẹp nhất!",
+    "Từ ngày 21/12/2007 đến 21/12/2026 là 6.940 ngày ánh nắng — cảm ơn em vì đã lớn lên thật đáng yêu và dịu dàng đến thế!",
+    "Cô gái tháng 12 mang trái tim ấm như nắng đông — chúc tuổi 19 của em luôn bình yên, ngọt ngào và được cả thế giới yêu chiều!",
+    "Mười chín tuổi là trang sách thanh xuân trong trẻo nhất: chúc em mỗi sáng đến lớp đầy tiếng cười, mỗi chiều về luôn có anh chờ đón!",
+    "Chòm sao Nhân Mã 21/12 luôn lạc quan và tỏa sáng — mong mọi điều ước tuổi 19 của cô giáo nhỏ đều sớm nở hoa rực rỡ!",
+    "19 bông hoa pastel, 19 nụ cười nắng mai và vô vàn cái ôm ấm áp anh dành riêng cho sinh nhật 21/12/2026 của em! 💕"
+  ];
+
+  let age19BlessingIdx = 0;
+  let midnightPreviewActive = false;
+  let midnightCelebratedOnce = false;
+  const lastDigits = { d: "", h: "", m: "", s: "" };
+
+  function pad2(n) {
+    return String(Math.max(0, Math.floor(n))).padStart(2, "0");
+  }
+
+  function updateDigitEl(el, key, valueStr) {
+    if (!el) return;
+    if (lastDigits[key] !== valueStr) {
+      el.textContent = valueStr;
+      if (lastDigits[key] !== "") {
+        el.classList.remove("tick");
+        void el.offsetWidth;
+        el.classList.add("tick");
+      }
+      lastDigits[key] = valueStr;
+    }
+  }
+
+  function renderCountdownState() {
+    if (!birthdayShowcaseCard) return;
+    const now = new Date();
+
+    // Live life counters since 21/12/2007
+    const livedMs = Math.max(0, now.getTime() - BIRTH_DATE.getTime());
+    const livedDays = Math.floor(livedMs / 86400000);
+    const livedHours = Math.floor(livedMs / 3600000);
+    if (livedDaysVal) livedDaysVal.textContent = livedDays.toLocaleString("vi-VN") + "+";
+    if (livedHoursVal) livedHoursVal.textContent = livedHours.toLocaleString("vi-VN") + "+";
+
+    // Journey progress 21/12/2025 -> 21/12/2026 (Year 18 -> Age 19)
+    const spanYear = TARGET_BIRTHDAY_19.getTime() - PREV_BIRTHDAY_18.getTime();
+    const rawPct = ((now.getTime() - PREV_BIRTHDAY_18.getTime()) / spanYear) * 100;
+    const clampedPct = Math.min(100, Math.max(4, rawPct));
+    if (journeyFill) journeyFill.style.width = clampedPct.toFixed(1) + "%";
+    if (journeyProgressBar) journeyProgressBar.setAttribute("aria-valuenow", String(Math.round(clampedPct)));
+
+    const isExactBirthday = now >= TARGET_BIRTHDAY_19 && now <= TARGET_BIRTHDAY_19_END;
+    const isAfterBirthday = now > TARGET_BIRTHDAY_19_END;
+
+    if (journeyPercentText) {
+      if (isExactBirthday || isAfterBirthday || midnightPreviewActive) {
+        journeyPercentText.textContent = "100% • Chính thức chạm mốc tuổi 19 rực rỡ! 🎉";
+      } else {
+        journeyPercentText.textContent = `${clampedPct.toFixed(1).replace(".", ",")}% hành trình bước sang tuổi 19`;
+      }
+    }
+
+    // Celebrate view if today is 21/12/2026 OR user clicked "Preview 00:00"
+    if (isExactBirthday || midnightPreviewActive) {
+      birthdayShowcaseCard.classList.add("celebrating");
+      if (countdownGrid) countdownGrid.hidden = true;
+      if (birthdayLiveBanner) birthdayLiveBanner.hidden = false;
+      if (countdownKicker) {
+        countdownKicker.innerHTML = `<span class="live-dot" aria-hidden="true"></span><span>${
+          midnightPreviewActive && !isExactBirthday
+            ? "Xem Trước Khoảnh Khắc 00:00 • 21/12/2026"
+            : "Hôm Nay Là Sinh Nhật Tuổi 19!"
+        }</span>`;
+      }
+      if (countdownCaption) {
+        countdownCaption.textContent = midnightPreviewActive && !isExactBirthday
+          ? "✨ Đang mô phỏng khoảnh khắc chuyển giao 00:00 ngày 21/12/2026 — bấm nút bên dưới để quay lại đồng hồ đếm ngược nhé!"
+          : "🎂 6.940 ngày kể từ 21/12/2007 — Chúc cô giáo nhỏ đón tuổi 19 ngập tràn hạnh phúc!";
+      }
+      if (isExactBirthday && !midnightCelebratedOnce) {
+        midnightCelebratedOnce = true;
+        if (cardOpened) triggerFullCelebration();
+      }
+      return;
+    }
+
+    // Normal Live Countdown View
+    birthdayShowcaseCard.classList.remove("celebrating");
+    if (countdownGrid) countdownGrid.hidden = false;
+    if (birthdayLiveBanner) birthdayLiveBanner.hidden = true;
+
+    const target = isAfterBirthday ? NEXT_BIRTHDAY_20 : TARGET_BIRTHDAY_19;
+    const diffMs = Math.max(0, target.getTime() - now.getTime());
+    const totalSec = Math.floor(diffMs / 1000);
+    const days = Math.floor(totalSec / 86400);
+    const hours = Math.floor((totalSec % 86400) / 3600);
+    const minutes = Math.floor((totalSec % 3600) / 60);
+    const seconds = totalSec % 60;
+
+    updateDigitEl(cdDays, "d", pad2(days));
+    updateDigitEl(cdHours, "h", pad2(hours));
+    updateDigitEl(cdMinutes, "m", pad2(minutes));
+    updateDigitEl(cdSeconds, "s", pad2(seconds));
+
+    if (countdownKicker) {
+      countdownKicker.innerHTML = `<span class="live-dot" aria-hidden="true"></span><span>${
+        isAfterBirthday ? "Đã Đón Tuổi 19 • Hướng Tới Tuổi 20" : "Đếm Ngược Khoảnh Khắc Tuổi 19"
+      }</span>`;
+    }
+
+    if (countdownCaption) {
+      if (isAfterBirthday) {
+        countdownCaption.textContent =
+          "🎂 Đã chào đón tuổi 19 thật rực rỡ vào ngày 21/12/2026 — cùng đếm ngược tới sinh nhật tiếp theo (21/12/2027) nhé!";
+      } else if (days === 0) {
+        countdownCaption.textContent =
+          "✨ Chỉ còn vài giờ nữa thôi là chạm khoảnh khắc 00:00 ngày 21/12/2026 — tuổi 19 đang ở ngay trước cửa rồi! 🎂";
+      } else {
+        countdownCaption.textContent = `Chỉ còn ${days} ngày ${hours} giờ nữa là chạm khoảnh khắc 00:00 ngày 21/12/2026 — tuổi 19 ngọt ngào chính thức bắt đầu ✨`;
+      }
+    }
+  }
+
+  renderCountdownState();
+  setInterval(renderCountdownState, 1000);
+
+  if (previewMidnightBtn) {
+    previewMidnightBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      midnightPreviewActive = !midnightPreviewActive;
+      if (previewMidnightLabel) {
+        previewMidnightLabel.textContent = midnightPreviewActive
+          ? "Quay Lại Đếm Ngược"
+          : "Thử Khoảnh Khắc 00:00 • 21/12";
+      }
+      renderCountdownState();
+      if (midnightPreviewActive) {
+        triggerFullCelebration();
+        showToast("🎆 Chào đón khoảnh khắc 00:00 ngày 21/12/2026 — Happy 19th Birthday! 🎂✨", 3600);
+      } else {
+        musicBox.playSparkle();
+        showToast("⏳ Đã quay lại đồng hồ đếm ngược thời gian thực tới 21/12/2026!");
+      }
+    });
+  }
+
+  if (nextAge19BlessingBtn && age19BlessingText) {
+    nextAge19BlessingBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      age19BlessingIdx = (age19BlessingIdx + 1) % AGE_19_BLESSINGS.length;
+      age19BlessingText.textContent = `“${AGE_19_BLESSINGS[age19BlessingIdx]}”`;
+      if (age19BlessingStrip) {
+        age19BlessingStrip.classList.remove("swap");
+        void age19BlessingStrip.offsetWidth;
+        age19BlessingStrip.classList.add("swap");
+      }
+      musicBox.playSparkle();
+      const r = nextAge19BlessingBtn.getBoundingClientRect();
+      spawnTapSparkles(r.left + r.width / 2, r.top, 14);
+    });
+  }
+
+  if (saveCalendarBtn) {
+    saveCalendarBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const teacherName = appState.teacherName || DEFAULT_SETTINGS.teacherName;
+      const safeSummary = `Sinh Nhật Tuổi 19 - ${teacherName}`.replace(/[\r\n]/g, " ");
+      const icsContent = [
+        "BEGIN:VCALENDAR",
+        "VERSION:2.0",
+        "PRODID:-//Khu Vuon Nang Hong//Happy 19th Birthday//VI",
+        "CALSCALE:GREGORIAN",
+        "BEGIN:VEVENT",
+        "UID:birthday-19-20261221@khuvuonnanghong",
+        "DTSTAMP:20261206T160000Z",
+        "DTSTART;VALUE=DATE:20261221",
+        "DTEND;VALUE=DATE:20261222",
+        `SUMMARY:🎂 ${safeSummary} (21/12/2007)`,
+        "DESCRIPTION:Chúc mừng sinh nhật tuổi 19 rực rỡ của cô giáo mầm non dịu dàng sinh ngày 21/12/2007! 🌸✨",
+        "BEGIN:VALARM",
+        "TRIGGER:-PT12H",
+        "ACTION:DISPLAY",
+        "DESCRIPTION:Sắp đến 00:00 sinh nhật tuổi 19 của cô giáo (21/12/2026)!",
+        "END:VALARM",
+        "END:VEVENT",
+        "END:VCALENDAR"
+      ].join("\r\n");
+
+      const blob = new Blob([icsContent], { type: "text/calendar;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "Sinh-Nhat-Tuoi-19-21-12-2026.ics";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+
+      musicBox.playSparkle();
+      showToast("📅 Đã tải lịch nhắc sinh nhật 21/12/2026 — mở file để lưu vào lịch ngay nhé!");
+    });
+  }
 
   // ==========================================================================
   // 8. 4 STORYBOOK TRIBUTE CARDS (CLICK TO REVEAL SECRET NOTE)
