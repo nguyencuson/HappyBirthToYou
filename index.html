@@ -1033,7 +1033,7 @@
           <div class="crystal-halo-ring" aria-hidden="true"></div>
 
           <div class="heart-clip-layer">
-            <img id="girlfriendPhoto" src="./Image.png" alt="Công chúa nhỏ 21/12/2007" />
+            <img id="girlfriendPhoto" src="./Image.PNG" alt="Công chúa nhỏ 21/12/2007" />
           </div>
 
           <svg class="neon-heart-svg" viewBox="0 0 200 185" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -1166,16 +1166,30 @@
 
   <script>
     // =========================================================================
-    // 1. ẢNH BẠN GÁI (Tự ưu tiên ./Image.png, fallback ảnh bạn vừa gửi)
+    // 1. ẢNH BẠN GÁI (Tự ưu tiên ./Image.PNG, tự động thử các biến thể tên file)
     // =========================================================================
     const photoEl = document.getElementById("girlfriendPhoto");
-    const FALLBACK_IMG =
-      "file:///C:/Users/NCS/.gemini/antigravity/brain/25a2a9fd-086d-4066-b626-5c10e74ef7bc/.user_uploaded/media_1796561397922_2591e589.png";
-    function ensureFallbackPhoto() {
-      if (photoEl.src !== FALLBACK_IMG) photoEl.src = FALLBACK_IMG;
+    const PHOTO_CANDIDATES = [
+      "./Image.PNG",
+      "./Image.png",
+      "./image.png",
+      "./image.PNG",
+      "./girlfriend.jpg"
+    ];
+    if (window.location.protocol === "file:") {
+      PHOTO_CANDIDATES.push(
+        "file:///C:/Users/NCS/.gemini/antigravity/brain/25a2a9fd-086d-4066-b626-5c10e74ef7bc/.user_uploaded/media_1796561397922_2591e589.png"
+      );
     }
-    photoEl.addEventListener("error", ensureFallbackPhoto);
-    if (photoEl.complete && photoEl.naturalWidth === 0) ensureFallbackPhoto();
+    let photoCandidateIdx = 0;
+    function tryNextPhoto() {
+      photoCandidateIdx++;
+      if (photoCandidateIdx < PHOTO_CANDIDATES.length) {
+        photoEl.src = PHOTO_CANDIDATES[photoCandidateIdx];
+      }
+    }
+    photoEl.addEventListener("error", tryNextPhoto);
+    if (photoEl.complete && photoEl.naturalWidth === 0) tryNextPhoto();
 
     // =========================================================================
     // 2. HIỆU ỨNG MÁY ĐÁNH CHỮ (TYPEWRITER) TỰ ĐỘNG CHUYỂN LỜI CHÚC
