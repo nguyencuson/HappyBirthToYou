@@ -971,6 +971,7 @@
 
   <!-- Integrated Song: Bản Tình Ca Đầu Tiên (File MP3 bạn đã tải lên) -->
   <audio id="vocalAudio" autoplay loop preload="auto">
+    <source src="./Bản Tình Ca Đầu Tiên (XHTDRLX2).mp3" type="audio/mpeg" />
     <source src="file:///C:/Users/NCS/.gemini/antigravity/brain/eb4a7cd3-1e8c-4428-8bec-18cec143d6d4/.user_uploaded/uploaded_media_1796549633433.mp3" type="audio/mpeg" />
     <source src="./ban-tinh-ca-dau-tien.mp3" type="audio/mpeg" />
   </audio>
@@ -1032,7 +1033,7 @@
           <div class="crystal-halo-ring" aria-hidden="true"></div>
 
           <div class="heart-clip-layer">
-            <img id="girlfriendPhoto" src="./girlfriend.jpg" alt="Công chúa nhỏ 21/12/2007" />
+            <img id="girlfriendPhoto" src="./Image.png" alt="Công chúa nhỏ 21/12/2007" />
           </div>
 
           <svg class="neon-heart-svg" viewBox="0 0 200 185" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -1165,11 +1166,11 @@
 
   <script>
     // =========================================================================
-    // 1. ẢNH BẠN GÁI (Tự ưu tiên ./girlfriend.jpg, fallback ảnh bạn vừa gửi)
+    // 1. ẢNH BẠN GÁI (Tự ưu tiên ./Image.png, fallback ảnh bạn vừa gửi)
     // =========================================================================
     const photoEl = document.getElementById("girlfriendPhoto");
     const FALLBACK_IMG =
-      "file:///C:/Users/NCS/.gemini/antigravity/brain/eb4a7cd3-1e8c-4428-8bec-18cec143d6d4/.user_uploaded/media_1796546682521_7f3aec1c.jpg";
+      "file:///C:/Users/NCS/.gemini/antigravity/brain/25a2a9fd-086d-4066-b626-5c10e74ef7bc/.user_uploaded/media_1796561397922_2591e589.png";
     function ensureFallbackPhoto() {
       if (photoEl.src !== FALLBACK_IMG) photoEl.src = FALLBACK_IMG;
     }
