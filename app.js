@@ -17,6 +17,35 @@
     customStars: []
   };
 
+  const PLAYLIST = [
+    {
+      id: "waltz",
+      shortLabel: "Happy Birthday",
+      title: "Happy Birthday Waltz",
+      type: "synth"
+    },
+    {
+      id: "firstlove",
+      shortLabel: "Bản Tình Ca Đầu Tiên",
+      title: "Bản Tình Ca Đầu Tiên",
+      type: "audio",
+      src: "./B%E1%BA%A3n%20T%C3%ACnh%20Ca%20%C4%90%E1%BA%A7u%20Ti%C3%AAn%20(XHTDRLX2).mp3"
+    }
+  ];
+
+  function normalizeTrackId(id) {
+    return PLAYLIST.some((t) => t.id === id) ? id : PLAYLIST[0].id;
+  }
+
+  function getTrackMeta(id) {
+    return PLAYLIST.find((t) => t.id === id) || PLAYLIST[0];
+  }
+
+  function getAlternateTrackId(id) {
+    const idx = PLAYLIST.findIndex((t) => t.id === id);
+    return PLAYLIST[(idx + 1) % PLAYLIST.length].id;
+  }
+
   function loadSettings() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
@@ -25,6 +54,7 @@
       return {
         ...DEFAULT_SETTINGS,
         ...parsed,
+        track: normalizeTrackId(parsed.track),
         customStars: Array.isArray(parsed.customStars) ? parsed.customStars : []
       };
     } catch {
@@ -100,43 +130,36 @@
     ]
   };
 
-  // Track 2: "Nắng Sớm Mầm Xanh" — Gentle Original Fairytale Lullaby Waltz
-  const TRACK_LULLABY = {
-    bpm: 102,
-    lengthBeats: 24,
-    events: [
-      [0.0, "A5", 1.5, ["F3", "C4", "A4"]],
-      [1.5, "G5", 0.5, null],
-      [2.0, "F5", 1.0, ["C4", "A4"]],
-      [3.0, "D5", 1.5, ["Bb3", "D4", "F4"]],
-      [4.5, "F5", 0.5, null],
-      [5.0, "G5", 1.0, ["D4", "F4"]],
-      [6.0, "A5", 1.5, ["A3", "E4", "C5"]],
-      [7.5, "C6", 0.5, null],
-      [8.0, "G5", 1.0, ["C4", "E4"]],
-      [9.0, "F5", 2.5, ["D3", "A3", "D4", "F4"]],
-      [12.0, "G5", 1.5, ["G3", "Bb3", "D4"]],
-      [13.5, "A5", 0.5, null],
-      [14.0, "Bb5", 1.0, ["Bb3", "D4"]],
-      [15.0, "A5", 1.0, ["F3", "C4", "A4"]],
-      [16.0, "G5", 1.0, ["C4", "F4"]],
-      [17.0, "F5", 1.0, ["A3", "C4"]],
-      [18.0, "G5", 1.5, ["C3", "G3", "Bb3", "E4"]],
-      [19.5, "A5", 0.5, null],
-      [20.0, "G5", 1.0, ["E4", "G4"]],
-      [21.0, "F5", 2.8, ["F3", "C4", "A4", "C5"]]
-    ]
-  };
-
   class PastelMusicBox {
     constructor() {
       this.ctx = null;
       this.master = null;
+      this.bgmGain = null;
+      this.activeBgmOscs = [];
       this.delay = null;
       this.isPlaying = false;
-      this.trackId = appState.track || "waltz";
-      this.loopTimer = null;
-      this.scheduledTimers = [];
+      this.trackId = normalizeTrackId(appState.track);
+      this.trackEndTimer = null;
+      this.playSessionId = 0;
+      this.audioFadeTimer = null;
+      this.targetAudioVolume = 0.72;
+      this.onTrackChange = null;
+
+      this.audio = document.getElementById("bgSongAudio") || new Audio();
+      const firstLoveMeta = getTrackMeta("firstlove");
+      if (!this.audio.getAttribute("src") && firstLoveMeta.src) {
+        this.audio.src = firstLoveMeta.src;
+      }
+      this.audio.loop = false;
+      this.audio.preload = "metadata";
+
+      this.audio.addEventListener("ended", () => {
+        if (!this.isPlaying || this.trackId !== "firstlove") return;
+        try {
+          this.audio.currentTime = 0;
+        } catch {}
+        this.nextTrack({ autoAdvance: true });
+      });
     }
 
     ensureContext() {
@@ -177,7 +200,7 @@
     }
 
     // Celesta / Wooden Music Box Bell Note
-    playBell(freq, startTime, duration = 1.1, volume = 0.16) {
+    playBell(freq, startTime, duration = 1.1, volume = 0.16, targetNode = null, oscBucket = null) {
       const ctx = this.ensureContext();
       if (!ctx || !freq) return;
 
@@ -201,16 +224,20 @@
       osc1.connect(gain);
       osc2.connect(overtoneGain);
       overtoneGain.connect(gain);
-      gain.connect(this.master);
+      gain.connect(targetNode || this.master);
 
       osc1.start(startTime);
       osc2.start(startTime);
       osc1.stop(startTime + duration + 0.06);
       osc2.stop(startTime + duration + 0.06);
+
+      if (oscBucket) {
+        oscBucket.push(osc1, osc2);
+      }
     }
 
     // Soft Warm Felt-Piano Accompaniment Chord
-    playPadChord(notes, startTime, duration = 1.6, volume = 0.055) {
+    playPadChord(notes, startTime, duration = 1.6, volume = 0.055, targetNode = null, oscBucket = null) {
       const ctx = this.ensureContext();
       if (!ctx || !notes) return;
       notes.forEach((n, idx) => {
@@ -225,18 +252,76 @@
         g.gain.linearRampToValueAtTime(volume, t + 0.06);
         g.gain.exponentialRampToValueAtTime(0.0008, t + duration);
         osc.connect(g);
-        g.connect(this.master);
+        g.connect(targetNode || this.master);
         osc.start(t);
         osc.stop(t + duration + 0.06);
+
+        if (oscBucket) {
+          oscBucket.push(osc);
+        }
       });
     }
 
-    scheduleTrackLoop() {
-      if (!this.isPlaying) return;
+    stopSynthTrack() {
+      clearTimeout(this.trackEndTimer);
+      this.trackEndTimer = null;
+
+      if (this.bgmGain && this.ctx) {
+        const fadingGain = this.bgmGain;
+        const oscsToStop = this.activeBgmOscs;
+        this.bgmGain = null;
+        this.activeBgmOscs = [];
+
+        const now = this.ctx.currentTime;
+        try {
+          fadingGain.gain.cancelScheduledValues(now);
+          fadingGain.gain.setValueAtTime(Math.max(fadingGain.gain.value, 0.0001), now);
+          fadingGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.08);
+        } catch {}
+
+        oscsToStop.forEach((osc) => {
+          try {
+            osc.stop(now + 0.09);
+          } catch {}
+        });
+
+        setTimeout(() => {
+          try {
+            fadingGain.disconnect();
+          } catch {}
+        }, 150);
+      } else {
+        this.activeBgmOscs = [];
+      }
+    }
+
+    stopAudioTrack(resetTime = false) {
+      if (this.audioFadeTimer) {
+        clearInterval(this.audioFadeTimer);
+        this.audioFadeTimer = null;
+      }
+      if (!this.audio) return;
+      try {
+        this.audio.pause();
+        if (resetTime) {
+          this.audio.currentTime = 0;
+        }
+      } catch {}
+    }
+
+    playSynthTrack(sessionId) {
+      this.stopAudioTrack(true);
+      this.stopSynthTrack();
       const ctx = this.ensureContext();
       if (!ctx) return;
 
-      const track = this.trackId === "lullaby" ? TRACK_LULLABY : TRACK_WALTZ;
+      const sessionGain = ctx.createGain();
+      sessionGain.gain.setValueAtTime(1.0, ctx.currentTime);
+      sessionGain.connect(this.master);
+      this.bgmGain = sessionGain;
+      this.activeBgmOscs = [];
+
+      const track = TRACK_WALTZ;
       const secPerBeat = 60 / track.bpm;
       const baseTime = ctx.currentTime + 0.08;
 
@@ -244,29 +329,99 @@
         const t = baseTime + beat * secPerBeat;
         const durSec = Math.max(0.45, durBeats * secPerBeat * 1.15);
         if (noteName && NOTE_FREQ[noteName]) {
-          this.playBell(NOTE_FREQ[noteName], t, durSec, 0.16);
+          this.playBell(NOTE_FREQ[noteName], t, durSec, 0.16, sessionGain, this.activeBgmOscs);
         }
         if (chord) {
-          this.playPadChord(chord, t, durSec * 1.35, 0.05);
+          this.playPadChord(chord, t, durSec * 1.35, 0.05, sessionGain, this.activeBgmOscs);
         }
       });
 
-      const loopMs = track.lengthBeats * secPerBeat * 1000;
-      clearTimeout(this.loopTimer);
-      this.loopTimer = setTimeout(() => this.scheduleTrackLoop(), loopMs);
+      // Automatically alternate to the second song when Happy Birthday Waltz finishes
+      const trackDurationMs = track.lengthBeats * secPerBeat * 1000 + 350;
+      this.trackEndTimer = setTimeout(() => {
+        if (sessionId !== this.playSessionId || !this.isPlaying || this.trackId !== "waltz") return;
+        this.nextTrack({ autoAdvance: true });
+      }, trackDurationMs);
     }
 
-    start() {
+    playAudioTrack(sessionId, { restart = false } = {}) {
+      this.stopSynthTrack();
+      if (!this.audio) return;
+
+      const meta = getTrackMeta(this.trackId);
+      if (meta.src && !this.audio.getAttribute("src")) {
+        this.audio.src = meta.src;
+      }
+
+      if (this.audioFadeTimer) {
+        clearInterval(this.audioFadeTimer);
+        this.audioFadeTimer = null;
+      }
+
+      if (restart) {
+        try {
+          this.audio.currentTime = 0;
+        } catch {}
+      }
+
+      try {
+        this.audio.volume = 0.15;
+      } catch {}
+
+      const startFadeIn = () => {
+        if (sessionId !== this.playSessionId || !this.isPlaying || this.trackId !== meta.id) return;
+        let vol = 0.15;
+        this.audioFadeTimer = setInterval(() => {
+          if (sessionId !== this.playSessionId || !this.isPlaying || this.trackId !== meta.id) {
+            clearInterval(this.audioFadeTimer);
+            this.audioFadeTimer = null;
+            return;
+          }
+          vol = Math.min(this.targetAudioVolume, vol + 0.07);
+          try {
+            this.audio.volume = vol;
+          } catch {}
+          if (vol >= this.targetAudioVolume) {
+            clearInterval(this.audioFadeTimer);
+            this.audioFadeTimer = null;
+          }
+        }, 35);
+      };
+
+      const playPromise = this.audio.play();
+      if (playPromise && typeof playPromise.then === "function") {
+        playPromise
+          .then(startFadeIn)
+          .catch(() => {
+            if (sessionId !== this.playSessionId) return;
+            this.isPlaying = false;
+            syncMusicUI();
+            showToast("⚠️ Không thể tự phát nhạc — em chạm lại nút Bật Nhạc nhé!", 3000);
+          });
+      } else {
+        startFadeIn();
+      }
+    }
+
+    start({ restart = false } = {}) {
       this.ensureContext();
-      if (this.isPlaying) return;
+      if (this.isPlaying && !restart) return;
       this.isPlaying = true;
-      this.scheduleTrackLoop();
+      const sessionId = ++this.playSessionId;
+      const meta = getTrackMeta(this.trackId);
+      if (meta.type === "audio") {
+        this.playAudioTrack(sessionId, { restart });
+      } else {
+        this.playSynthTrack(sessionId);
+      }
       syncMusicUI();
     }
 
     stop() {
       this.isPlaying = false;
-      clearTimeout(this.loopTimer);
+      this.playSessionId++;
+      this.stopSynthTrack();
+      this.stopAudioTrack(false);
       syncMusicUI();
     }
 
@@ -275,13 +430,55 @@
       else this.start();
     }
 
-    setTrack(id) {
-      this.trackId = id;
-      if (this.isPlaying) {
-        clearTimeout(this.loopTimer);
-        this.scheduleTrackLoop();
+    setTrack(id, { autoPlay = false, forceRestart = false, persist = false } = {}) {
+      const validId = normalizeTrackId(id);
+      const changed = validId !== this.trackId;
+      this.trackId = validId;
+
+      if (persist) {
+        appState.track = validId;
+        saveSettings(appState);
       }
+
+      if (changed || forceRestart) {
+        this.playSessionId++;
+        this.stopSynthTrack();
+        this.stopAudioTrack(true);
+      }
+
+      if (this.isPlaying || autoPlay) {
+        if (changed || forceRestart || !this.isPlaying) {
+          this.isPlaying = true;
+          const sessionId = ++this.playSessionId;
+          const meta = getTrackMeta(this.trackId);
+          if (meta.type === "audio") {
+            this.playAudioTrack(sessionId, { restart: true });
+          } else {
+            this.playSynthTrack(sessionId);
+          }
+        }
+      }
+
       syncMusicUI();
+      if (typeof this.onTrackChange === "function") {
+        this.onTrackChange(this.trackId);
+      }
+    }
+
+    nextTrack({ autoAdvance = false } = {}) {
+      const nextId = getAlternateTrackId(this.trackId);
+      this.setTrack(nextId, {
+        autoPlay: true,
+        forceRestart: true,
+        persist: !autoAdvance
+      });
+      const meta = getTrackMeta(nextId);
+      if (autoAdvance) {
+        showToast(`🎵 Hết bài — tự động chuyển sang: ${meta.title}`, 2800);
+      } else {
+        showToast(`⏭️ Đã chuyển sang: ${meta.title}`, 2400);
+      }
+      return meta;
     }
 
     // Interactive SFX Chimes
@@ -346,29 +543,47 @@
   const musicBox = new PastelMusicBox();
   const musicBtn = document.getElementById("musicBtn");
   const musicLabel = document.getElementById("musicLabel");
+  const nextTrackBtn = document.getElementById("nextTrackBtn");
 
   function syncMusicUI() {
+    const current = getTrackMeta(musicBox.trackId);
+    const next = getTrackMeta(getAlternateTrackId(musicBox.trackId));
     musicBtn.classList.toggle("playing", musicBox.isPlaying);
     musicBtn.classList.toggle("active", musicBox.isPlaying);
+    musicBtn.title = musicBox.isPlaying
+      ? `Đang phát: ${current.title} (Bấm để tạm dừng)`
+      : `Bật nhạc: ${current.title}`;
     if (musicLabel) {
-      musicLabel.textContent = musicBox.isPlaying
-        ? (musicBox.trackId === "lullaby" ? "Nắng Sớm" : "Hộp Nhạc")
-        : "Bật Nhạc";
+      musicLabel.textContent = musicBox.isPlaying ? current.shortLabel : "Bật Nhạc";
+    }
+    if (nextTrackBtn) {
+      nextTrackBtn.title = `Chuyển sang: ${next.title}`;
+      nextTrackBtn.setAttribute("aria-label", `Chuyển sang bài ${next.title}`);
     }
   }
+  syncMusicUI();
 
   musicBtn.addEventListener("click", (e) => {
     e.stopPropagation();
     musicBox.toggle();
+    const current = getTrackMeta(musicBox.trackId);
     showToast(
       musicBox.isPlaying
-        ? (musicBox.trackId === "lullaby"
-            ? "🎵 Đang phát giai điệu hộp nhạc: Nắng Sớm Mầm Xanh"
-            : "🎵 Đang phát hộp nhạc: Happy Birthday Waltz")
-        : "🔇 Đã tạm dừng hộp nhạc",
+        ? `🎵 Đang phát: ${current.title}`
+        : `🔇 Đã tạm dừng: ${current.title}`,
       2200
     );
   });
+
+  if (nextTrackBtn) {
+    nextTrackBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      nextTrackBtn.classList.remove("switching");
+      void nextTrackBtn.offsetWidth;
+      nextTrackBtn.classList.add("switching");
+      musicBox.nextTrack({ autoAdvance: false });
+    });
+  }
 
   // ==========================================================================
   // 3. AMBIENT SUNLIT GARDEN CANVAS (PETALS, SUNDUST & PASTEL BUTTERFLIES)
@@ -1330,9 +1545,9 @@
   const heroDateBadge = document.getElementById("heroDateBadge");
   const senderSignatureText = document.getElementById("senderSignatureText");
 
-  let draftTrack = appState.track || "waltz";
+  let draftTrack = normalizeTrackId(appState.track);
 
-  function applySettingsToDOM() {
+  function applySettingsToDOM({ syncTrack = false } = {}) {
     const name = appState.teacherName || DEFAULT_SETTINGS.teacherName;
     const dateLabel = appState.birthdayDate || DEFAULT_SETTINGS.birthdayDate;
     const sign = appState.senderSign || DEFAULT_SETTINGS.senderSign;
@@ -1352,24 +1567,30 @@
       portraitCircle.classList.remove("custom-photo");
     }
 
-    musicBox.setTrack(appState.track || "waltz");
-    syncTrackChips(appState.track || "waltz");
+    if (syncTrack) {
+      musicBox.setTrack(appState.track || "waltz");
+    }
+    syncTrackChips(musicBox.trackId);
   }
 
   function syncTrackChips(activeTrack) {
-    draftTrack = activeTrack;
+    draftTrack = normalizeTrackId(activeTrack);
     trackChips.forEach((chip) => {
-      chip.classList.toggle("selected", chip.dataset.track === activeTrack);
+      chip.classList.toggle("selected", chip.dataset.track === draftTrack);
     });
   }
 
-  applySettingsToDOM();
+  musicBox.onTrackChange = (activeTrack) => {
+    syncTrackChips(activeTrack);
+  };
+
+  applySettingsToDOM({ syncTrack: true });
 
   function openCustomizer() {
     inputTeacherName.value = appState.teacherName || "";
     inputBirthdayDate.value = appState.birthdayDate || "";
     inputSenderSign.value = appState.senderSign || "";
-    syncTrackChips(appState.track || "waltz");
+    syncTrackChips(musicBox.trackId);
     customizerModal.classList.add("open");
     musicBox.playSparkle();
   }
@@ -1402,8 +1623,9 @@
     chip.addEventListener("click", (e) => {
       e.stopPropagation();
       syncTrackChips(chip.dataset.track);
-      musicBox.setTrack(draftTrack);
-      if (!musicBox.isPlaying) musicBox.start();
+      musicBox.setTrack(draftTrack, { autoPlay: true, persist: true });
+      const meta = getTrackMeta(draftTrack);
+      showToast(`🎵 Đang phát: ${meta.title}`, 2200);
     });
   });
 
@@ -1427,7 +1649,7 @@
     appState.senderSign = inputSenderSign.value.trim() || DEFAULT_SETTINGS.senderSign;
     appState.track = draftTrack;
     saveSettings(appState);
-    applySettingsToDOM();
+    applySettingsToDOM({ syncTrack: true });
     closeCustomizer();
     musicBox.playSparkle();
     showToast("✨ Đã lưu tùy chỉnh thiệp sinh nhật cho em!");
@@ -1437,7 +1659,7 @@
     e.stopPropagation();
     Object.assign(appState, { ...DEFAULT_SETTINGS, customStars: [] });
     saveSettings(appState);
-    applySettingsToDOM();
+    applySettingsToDOM({ syncTrack: true });
     renderJarStars();
     showStarWish(0);
     updateHugUI();

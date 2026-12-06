@@ -363,6 +363,44 @@ body::before {
   color: var(--rose-deep);
 }
 
+.music-control-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  border-radius: var(--radius-pill);
+  background: rgba(253, 236, 243, 0.48);
+  border: 1px solid rgba(228, 152, 177, 0.24);
+}
+
+.music-control-group .tool-btn {
+  height: 36px;
+}
+
+#musicLabel {
+  white-space: nowrap;
+  max-width: 155px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.next-track-btn {
+  width: 34px;
+  color: var(--rose-deep);
+}
+
+.next-track-btn svg {
+  display: block;
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.next-track-btn:hover svg {
+  transform: translateX(1.5px) scale(1.08);
+}
+
+.next-track-btn.switching svg {
+  animation: nextTrackNudge 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
 .music-bars {
   display: inline-flex;
   align-items: flex-end;
@@ -2062,6 +2100,7 @@ body::before {
 
 .track-select-row {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
 }
 
@@ -2152,6 +2191,12 @@ body::before {
 @keyframes eqPulse {
   0%, 100% { height: 4px; }
   50% { height: 12px; }
+}
+
+@keyframes nextTrackNudge {
+  0% { transform: translateX(0) scale(1); }
+  45% { transform: translateX(4px) scale(1.14); }
+  100% { transform: translateX(0) scale(1); }
 }
 
 @keyframes cursorBlink {
@@ -2247,6 +2292,10 @@ body::before {
   }
   .tool-btn {
     padding: 0 9px;
+  }
+  .next-track-btn {
+    width: 34px;
+    padding: 0;
   }
   .fold-star-form {
     flex-direction: column;
